@@ -1,0 +1,133 @@
+# Template for deploying your own instance. Copy to wrangler.toml and fill in
+# every <PLACEHOLDER>. The real wrangler.toml is gitignored on purpose — it may
+# carry your persona, provider gateway, and account resource IDs.
+name = "shuiyuan-auto-reply-bot"
+main = "src/index.ts"
+compatibility_date = "2026-05-10"
+
+[observability]
+enabled = true
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+DISCOURSE_BASE_URL = "https://shuiyuan.sjtu.edu.cn"
+BOT_DRY_RUN_DEFAULT = "false"
+BOT_MAX_REPLY_CHARS = "1000"
+# Currently deployed (testing) values — a fresh clone behaves exactly like this
+# deployment. Restore to production limits (3 replies, 6 AI attempts, cooldown
+# 3600, backoff 1,2,4,8,16,30,60) before releasing the bot into a real topic.
+BOT_MAX_REPLIES_PER_HOUR = "30"
+BOT_MAX_AI_ATTEMPTS_PER_HOUR = "50"
+# One candidate may burn at most this many real processing attempts (AI/search/
+# image) per source revision; then it posts a deterministic failure notice.
+BOT_MAX_CANDIDATE_ATTEMPTS = "3"
+BOT_TOPIC_COOLDOWN_SECONDS = "0"
+# Set both values together for authorized topics (comma-separated), or leave both empty.
+BOT_AUTO_REPLY_TOPIC_ID = "<YOUR_TOPIC_IDS>"
+BOT_TRIGGER_WORD = "【bot】"
+BOT_REPLY_SIGNATURE = ""
+# Appended to every bot reply; used to recognize the bot's own posts (self-detection).
+BOT_AI_MARKER = "（ai生成）"
+# Retry backoff schedule in minutes after provider/forum failures (testing
+# value: retry every Cron minute, no backoff gating).
+BOT_BACKOFF_MINUTES = "0,0,0,0,0,0,0"
+# Custom AI system prompt (persona). Empty = built-in default. Either put your
+# persona here as a TOML multi-line string ("""…"""), or keep it out of the repo
+# and deploy it as a secret (never both — they share one name):
+#   npx wrangler secret put BOT_SYSTEM_PROMPT < my-persona.md
+# Ready-made personas: prompts/. Keep it byte-static after deployment — the
+# provider prefix cache depends on it.
+BOT_SYSTEM_PROMPT = ""
+# Topics always scanned from the latest window (never traversing history).
+BOT_RECENT_ONLY_TOPIC_IDS = "<YOUR_RECENT_ONLY_IDS_OR_EMPTY>"
+# Conversation rounds passed to the AI prompt (0 disables context; default 5).
+BOT_CONTEXT_ROUNDS = "5"
+# Minutes of inactivity after which the frozen context prefix re-rolls to the
+# newest preset rounds (the provider prefix cache is cold by then). 0 = only
+# the round cap re-rolls. Default 120.
+BOT_CONTEXT_CACHE_MINUTES = "120"
+# Image generation ("【bot】画：<描述>"). Default provider is the Workers AI
+# binding (free-tier neurons, no key). To use a custom OpenAI-compatible
+# endpoint instead: BOT_IMAGE_PROVIDER = "openai", set BOT_IMAGE_API_URL below,
+# and add the secret `wrangler secret put BOT_IMAGE_API_KEY`.
+BOT_IMAGE_PROVIDER = "workersai"
+BOT_IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
+BOT_IMAGE_COMMAND = "画"
+BOT_IMAGE_CAPTION = "画好了～"
+BOT_IMAGE_SIZE = "1024x1024"
+BOT_MAX_IMAGES_PER_HOUR = "30"
+BOT_MAX_IMAGES_PER_DAY = "90"
+# Forum deep search ("【bot】搜：<问题>"): one planner call expands the question
+# into up to 3 queries, then search + topic read-through + one synthesis call.
+# Budgets are attempt-based in the Durable Object, mirroring the image limits.
+BOT_SEARCH_COMMAND = "搜"
+BOT_MAX_SEARCHES_PER_HOUR = "10"
+BOT_MAX_SEARCHES_PER_DAY = "100"
+# Conversational tools: the chat model may answer a normal post with a one-line
+# tool request instead of plain text ({"tool":"image"|"search","input":"…"}).
+# Image tool calls consume the image budgets above (neurons stay capped);
+# search tool calls consume the search budgets. Either can be disabled here.
+BOT_TOOL_IMAGE_ENABLED = "true"
+BOT_TOOL_SEARCH_ENABLED = "true"
+# Conversational search-tool rounds per candidate (1-3): each round consumes
+# one search-budget attempt plus one LLM call; 2 keeps worst-case wall clock
+# (3 LLM timeouts + forum GETs) inside the 5-minute prepare lease.
+BOT_TOOL_SEARCH_ROUNDS = "2"
+# Timeout for every Discourse request (topic/search/upload/reply POST).
+# A hung forum aborts and surfaces a timeout notice instead of stalling the lease.
+BOT_DISCOURSE_TIMEOUT_MS = "20000"
+
+# ── User-facing fallback texts (BOT_TEXT_*) ──────────────────────────────────
+# Short operator-controlled fallback text; control characters are stripped and
+# values are hard-capped at 200 chars. Invalid values fall
+# back to the built-in defaults. BOT_IMAGE_CAPTION above follows the same rules.
+BOT_TEXT_IMAGE_FAILED = "这张图画不出来，换个描述试试 :weary_cat:"
+BOT_TEXT_IMAGE_TIMEOUT = "画图超时了，稍后再让窝画一次 :weary_cat:"
+BOT_TEXT_SEARCH_TIMEOUT = "搜索超时了，稍后再问窝一次 :weary_cat:"
+BOT_TEXT_SEARCH_FAILED = "搜索接连失败，这条窝先放弃了，稍后换个说法问窝 :weary_cat:"
+BOT_TEXT_REPLY_FAILED = "窝试了好几次都没回上这条，先跳过了，稍后再叫窝一次 :weary_cat:"
+BOT_TEXT_SEARCH_FALLBACK = "综合整理没写完，不过帮你把搜到的话题整理在下面了，点链接看看："
+BOT_TEXT_SEARCH_NO_RESULTS = "帮你搜了一圈，暂时没找到和这个问题相关的讨论，换个说法再试试？"
+BOT_TEXT_SEARCH_LINKS_ONLY = "看链接："
+BOT_TEXT_TOOL_IMAGE_UNAVAILABLE = "画图额度用完了，明天再来找窝画 :weary_cat:"
+BOT_TEXT_TOOL_IMAGE_BUSY = "窝手上还有图没画完，稍等一下再要这张 :pig:"
+BOT_TEXT_TOOL_SEARCH_UNAVAILABLE = "搜索额度用完了，明天再帮泥查 :weary_cat:"
+BOT_TEXT_TOOL_SEARCH_BUSY = "窝还在查上一个问题，这个稍后再问一次 :pig:"
+BOT_TEXT_TOOL_DISABLED = "窝现在用不了这个功能，先聊点别的 :pig:"
+BOT_IMAGE_API_URL = ""
+BOT_IMAGE_AUTH_HEADER = "Authorization"
+BOT_IMAGE_AUTH_SCHEME = "Bearer"
+BOT_IMAGE_TIMEOUT_MS = "120000"
+
+# AI_PROVIDER_API_KEY is a Cloudflare secret.
+# Point URL at an Anthropic-protocol or OpenAI-compatible endpoint (a relay
+# gateway works; that is exactly why the URL is a var you fill in, not a
+# hard-coded default).
+AI_PROVIDER_KIND = "anthropic"
+AI_PROVIDER_URL = "<YOUR_ANTHROPIC_OR_OPENAI_COMPATIBLE_ENDPOINT>"
+AI_PROVIDER_MODEL = "<YOUR_MODEL>"
+AI_PROVIDER_AUTH_HEADER = "x-api-key"
+AI_PROVIDER_AUTH_SCHEME = ""
+AI_PROVIDER_MAX_INPUT_CHARS = "8000"
+AI_PROVIDER_MAX_OUTPUT_TOKENS = "2048"
+AI_PROVIDER_TIMEOUT_MS = "60000"
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "BOT_MEMORY"
+database_name = "shuiyuan-auto-reply-memory"
+# From `npx wrangler d1 create BOT_MEMORY`.
+database_id = "<YOUR_D1_DATABASE_ID>"
+migrations_dir = "migrations"
+
+[[durable_objects.bindings]]
+name = "BOT_COORDINATOR"
+class_name = "ReplyCoordinator"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ReplyCoordinator"]

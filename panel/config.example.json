@@ -1,0 +1,5 @@
+{
+  "worker_url": "",
+  "port": 8788,
+  "allow_deploy": true
+}

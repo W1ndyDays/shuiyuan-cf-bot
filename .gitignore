@@ -1,0 +1,13 @@
+node_modules/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+dist/
+*.log
+.DS_Store
+Thumbs.db
+# Local-only control panel settings (contains the operator's worker URL).
+panel/config.json
+# Operator-private deployment config and persona (publish wrangler.toml.example instead).
+wrangler.toml
+myprompt.md
